@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CTU SwiftFix</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Source+Serif+4:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<button class="logo" data-a="menu" aria-haspopup="true" aria-label="Open menu"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="var(--acc)"/><circle cx="16" cy="16" r="9" fill="none" stroke="var(--paper)" stroke-width="2.5" stroke-dasharray="4 2.2"/><path d="M12 16l3 3 5-6" fill="none" stroke="var(--paper)" stroke-width="2.2"/></svg><span><b>CTU SwiftFix</b><small>CTU Consolacion Campus</small></span></button>
+<div class="right">
+  <button class="tb" data-a="bell" id="bell" aria-label="Notifications"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bn" id="bn" hidden></span></button>
+  <button class="tb" data-a="go" data-v="profile" aria-label="Profile options"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button class="tb" data-a="theme" id="th" aria-label="Toggle dark mode"></button>
+  <button class="pill" data-a="role" id="pl" aria-label="Switch user"></button>
+</div>
+<nav class="menu" id="menu" hidden></nav>
+<div class="nfp" id="nfp" role="region" aria-label="Notifications" hidden></div>
+</header>
+<main id="app"></main>
+<footer><div><b>Maintenance Office</b> · CTU Consolacion Campus<br>Mon–Fri, 8:00 AM–5:00 PM · Phone: (032) 000-0000 · Email: maintenance@example.com</div><div>For immediate danger such as a live wire or a chemical spill, also contact campus security directly.</div><button class="lnk" data-a="reset">Reset demo data</button></footer>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<script src="script.js"></script>
+</body>
+</html>
