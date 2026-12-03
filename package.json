@@ -1,1 +1,15 @@
-{ "name": "ctu-swiftfix", "version": "1.0.0", "description": "CTU SwiftFix maintenance reporting website with SQLite database", "main": "server.js", "scripts": { "start": "node server.js" }, "engines": { "node": ">=22.13" } }
+{
+  "name": "ctu-swiftfix",
+  "version": "1.0.0",
+  "description": "CTU SwiftFix maintenance reporting website",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.15.2"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
