@@ -88,11 +88,17 @@ async function api(req, res, url) {
     if (!str(b.title, 200) || !b.title.trim() || !str(b.location, 300) || !b.location.trim() || !str(b.reporter, 200) || !b.reporter.trim() || !str(b.details, 5000) || !b.details.trim())
       return send(res, 400, { error: 'title, location, reporter and details are required' });
     if (b.photo && !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(b.photo)) return send(res, 400, { error: 'photo must be a JPG or PNG' });
-    const seq = await one("SELECT seq FROM sqlite_sequence WHERE name='concerns'");
-    const num = (seq ? Number(seq.seq) : -1) + 1, id = 'FL-' + String(num).padStart(3, '0');
-    await q.run('INSERT INTO concerns(num,id,title,location,reporter,reporter_id,details,status,urgent,photo,owner,reported_on,submitted_at) VALUES(?,?,?,?,?,?,?,0,?,?,?,?,?)',
-      [num, id, b.title.trim(), b.location.trim(), b.reporter.trim(), String(b.reporter_id || '').slice(0, 50), b.details.trim(), b.urgent ? 1 : 0, b.photo || null, b.mine ? dev : null, String(b.reported_on || ''), String(b.submitted_at || '')]);
-    return send(res, 201, { id });
+    // Tracking numbers are recycled: a new report takes the smallest number that is not currently in use.
+    for (let attempt = 0; ; attempt++) {
+      const used = new Set((await q.all('SELECT num FROM concerns')).map(r => Number(r.num)));
+      let num = 0; while (used.has(num)) num++;
+      const id = 'FL-' + String(num).padStart(3, '0');
+      try {
+      await q.run('INSERT INTO concerns(num,id,title,location,reporter,reporter_id,details,status,urgent,photo,owner,reported_on,submitted_at) VALUES(?,?,?,?,?,?,?,0,?,?,?,?,?)',
+        [num, id, b.title.trim(), b.location.trim(), b.reporter.trim(), String(b.reporter_id || '').slice(0, 50), b.details.trim(), b.urgent ? 1 : 0, b.photo || null, b.mine ? dev : null, String(b.reported_on || ''), String(b.submitted_at || '')]);
+        return send(res, 201, { id });
+      } catch (e) { if (attempt >= 2) throw e; }   // another report took the number at the same moment: try again
+    }
   }
 
   let mt = url.match(/^\/api\/concerns\/(FL-\d+)$/);
