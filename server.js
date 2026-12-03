@@ -82,7 +82,6 @@ async function api(req, res, url) {
     for (const p of await q.all('SELECT * FROM device_profiles WHERE device_id=?', [dev])) profiles[p.role] = p;
     return send(res, 200, { concerns, profiles });
   }
-  if (m === 'POST' && url === '/api/reset') { await seed(); return send(res, 200, { ok: true }); }
   const b = await readBody(req);
 
   if (m === 'POST' && url === '/api/concerns') {
