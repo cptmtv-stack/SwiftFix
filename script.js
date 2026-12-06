@@ -21,7 +21,10 @@ const mine=()=>{if(S.role=='staff')return '';const r=S.mr.map(get).filter(Boolea
 const done=()=>`<div class="trk"><div class="card" style="text-align:center;padding:28px 16px"><h2>Report submitted</h2><p class="mut" style="margin:0">Save this tracking number. You need it to check the status of your concern.</p><div class="tn sf" id="tnum">${S.done}</div><div class="row" style="justify-content:center"><button class="btn pri" data-a="copy">Copy number</button><button class="btn out" data-a="trk" data-id="${S.done}">Track this report</button><button class="btn out" data-a="again">Submit another</button></div></div></div>`;
 const sd=()=>({L:S.L,cnt:S.cnt,week:S.week,mr:S.mr,next:S.next,prof:S.prof,nt:S.nt,trk:S.trk});
 const DEV=(()=>{try{let d=localStorage.getItem('sf-dev');if(!d){d=(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2,10));localStorage.setItem('sf-dev',d)}return d}catch(x){return 'tmp-'+Math.random().toString(36).slice(2,12)}})();
-async function api(m,u,b,q){if(S.off)return null;try{const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json','X-Device-Id':DEV},body:b===undefined?undefined:JSON.stringify(b)});if(!r.ok)throw new Error(r.status);return await r.json()}catch(x){if(!q)toast('Could not save to the database. Is the server running?');return null}}
+try{const k=JSON.parse(sessionStorage.getItem('sf-tok'));if(k&&k.e>Date.now()){S.tok=k.t;S.tokExp=k.e}}catch(x){}
+async function staffLogin(code){try{const r=await fetch('/api/staff/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({passcode:code})});const j=await r.json().catch(()=>({}));return r.ok?j:{error:j.error||'Could not check the passcode.'}}catch(x){return{error:'Could not reach the server. Is it running?'}}}
+function lock(){S.tok='';S.tokExp=0;try{sessionStorage.removeItem('sf-tok')}catch(x){}toast('Maintenance session ended. Switch to Maintenance Office and enter the passcode again.');setTimeout(()=>location.reload(),2200)}
+async function api(m,u,b,q){if(S.off)return null;try{const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json','X-Device-Id':DEV,...(S.tok?{Authorization:'Bearer '+S.tok}:{})},body:b===undefined?undefined:JSON.stringify(b)});if(r.status==401){lock();return null}if(!r.ok)throw new Error(r.status);return await r.json()}catch(x){if(!q)toast('Could not save to the database. Is the server running?');return null}}
 const fromRow=r=>({id:r.id,n:r.title,l:r.location,by:r.reporter,st:r.status,r:r.reported_on,a:r.submitted_at,b:r.progress_at||undefined,c:r.resolved_at||undefined,x:r.details,photo:r.photo||null,u:r.urgent});
 const saveProf=role=>{const p=S.prof[role];api('PUT','/api/profiles/'+role,{name:p.name||'',student_id:p.id||'',email:p.email||'',phone:p.phone||'',course:p.course||'',campus:p.campus||'',notify_site:S.nt[0],notify_email:S.nt[1]})};
 const nfOn=()=>S.role!='staff'&&S.prof.student.id;
@@ -71,7 +74,7 @@ function pf(f){if(!f)return;if(!/^image\/(jpeg|png)$/.test(f.type)||f.size>52428
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]'),m=$('#menu'),a=t&&t.dataset.a,v=t&&t.dataset.v;
 if(a=='menu'){m.hidden=!m.hidden;return}m.hidden=true;if(a!='bell'&&a!='nfread'&&!e.target.closest('#nfp'))$('#nfp').hidden=true;if(!t)return;
 if(a=='go')go(v);
-else if(a=='role'){S.role=S.role=='staff'?'student':'staff';if(S.role!='staff')loadNf();location.hash==='#'+(S.role=='staff'?'dashboard':'home')?draw():go(S.role=='staff'?'dashboard':'home')}
+else if(a=='role'){if(S.role!='staff'&&!S.off&&!(S.tok&&S.tokExp>Date.now())){$('#pc').hidden=false;$('#pci').value='';$('#pce').textContent='';$('#pci').focus();return}S.role=S.role=='staff'?'student':'staff';if(S.role!='staff')loadNf();location.hash==='#'+(S.role=='staff'?'dashboard':'home')?draw():go(S.role=='staff'?'dashboard':'home')}
 else if(a=='theme'){const d=theme();theme(d?'light':'dark');try{localStorage.setItem('sf-theme',d?'light':'dark')}catch(x){}}
 else if(a=='trk'){S.trk=t.dataset.id;S.cd=false;go('track')}
 else if(a=='check'){const d=$('#tn').value.trim().replace(/^FL-?/i,'');S.trk='FL-'+(/^\d{1,2}$/.test(d)?d.padStart(3,'0'):d.toUpperCase());S.cd=false;draw()}
@@ -79,6 +82,8 @@ else if(a=='sel'){S.sel=t.dataset.id;S.pick=get(S.sel).st;S.cd=false;draw()}
 else if(a=='flt'){S.f=v;draw()}
 else if(a=='pick'){S.pick=+v;draw()}
 else if(a=='del'){S.cd=true;draw()}
+else if(a=='pcx'){$('#pc').hidden=true}
+else if(a=='pcgo'){const code=$('#pci').value;if(!code)return;const r=await staffLogin(code);if(r.token){S.tok=r.token;S.tokExp=r.expires;try{sessionStorage.setItem('sf-tok',JSON.stringify({t:r.token,e:r.expires}))}catch(x){}$('#pc').hidden=true;$('#pci').value='';S.role='staff';go('dashboard');toast('Maintenance view unlocked.')}else{$('#pce').textContent=r.error||'Incorrect passcode.'}}
 else if(a=='zoom'){const c=get(t.dataset.id);if(c&&c.photo){$('#lbi').src=c.photo;$('#lb').hidden=false}}
 else if(a=='zoomx'){$('#lb').hidden=true;$('#lbi').removeAttribute('src')}
 else if(a=='bell'){const p=$('#nfp');p.hidden=!p.hidden;nfRender();if(!p.hidden)loadNf()}
@@ -103,8 +108,9 @@ const sv=await api('POST','/api/concerns',{title:rec.n,location:l,reporter:n,rep
 const id=sv?sv.id:'FL-'+String(S.next++).padStart(3,'0');S.L.unshift({id,...rec});S.busy=0;
 S.cnt[0]++;if(S.role!='staff'){S.mr.unshift(id)}S.photo=null;S.pn='';S.trk=id;S.done=id;draw();toast('Report submitted.')}});
 document.addEventListener('change',e=>{if(e.target.id=='file')pf(e.target.files[0]);else if(e.target.dataset.a=='tg'){S.nt[e.target.dataset.i]=e.target.checked?1:0;persist();saveProf('student');nfRender();toast('Notification setting saved.')}});
-document.addEventListener('keydown',e=>{if(e.key=='Escape'){$('#menu').hidden=true;$('#lb').hidden=true}
-if(e.key=='Enter'&&e.target.id=='tn'){e.preventDefault();$('[data-a=check]').click()}
+document.addEventListener('keydown',e=>{if(e.key=='Escape'){$('#menu').hidden=true;$('#lb').hidden=true;$('#pc').hidden=true}
+if(e.key=='Enter'&&e.target.id=='pci'){e.preventDefault();$('[data-a=pcgo]').click()}
+else if(e.key=='Enter'&&e.target.id=='tn'){e.preventDefault();$('[data-a=check]').click()}
 else if(e.key=='Enter'&&e.target.id=='pf'){e.preventDefault();$('[data-a=pfs]').click()}
 else if((e.key=='Enter'||e.key==' ')&&e.target.matches('[data-a]:not(button):not(input)')){e.preventDefault();e.target.click()}});
 document.addEventListener('dragover',e=>{const z=e.target.closest('.drop');if(z){e.preventDefault();z.classList.add('ov')}});

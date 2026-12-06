@@ -2,7 +2,27 @@
 // - With TURSO_DATABASE_URL and TURSO_AUTH_TOKEN set (Render): data is stored in the Turso cloud database.
 // - Without them (your laptop): data is stored in a local file, swiftfix.db (needs Node.js 22.13 or newer).
 const http = require('http'), fs = require('fs'), path = require('path');
+const crypto = require('crypto');
 const PORT = process.env.PORT || 3000;
+
+// ---------- Maintenance passcode ----------
+// Set MAINTENANCE_PASSCODE in the hosting settings (Render > Environment). Without it, a weak default is used.
+const PASS = process.env.MAINTENANCE_PASSCODE || 'maintenance';
+if (!process.env.MAINTENANCE_PASSCODE) console.warn('WARNING: MAINTENANCE_PASSCODE is not set, so the default passcode "maintenance" is in use. Set your own before sharing the site.');
+const SECRET = crypto.createHash('sha256').update('swiftfix-token:' + PASS).digest();   // changing the passcode invalidates old tokens
+const TTL = 8 * 3600 * 1000;                                                              // a login lasts 8 hours
+const sign = exp => crypto.createHmac('sha256', SECRET).update(String(exp)).digest('base64url');
+const makeToken = () => { const exp = Date.now() + TTL; return { token: exp + '.' + sign(exp), expires: exp }; };
+const validToken = req => {
+  const h = req.headers['authorization'] || '', t = h.startsWith('Bearer ') ? h.slice(7) : '';
+  const [exp, sig] = t.split('.');
+  if (!exp || !sig || !(Number(exp) > Date.now())) return false;
+  const good = sign(exp);
+  return sig.length === good.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good));
+};
+const sha = x => crypto.createHash('sha256').update(String(x)).digest();
+const fails = new Map();   // ip -> { n: wrong attempts, t: window start }
+
 
 // ---------- Database connection (same SQL either way) ----------
 let q;
@@ -82,6 +102,17 @@ async function api(req, res, url) {
     for (const p of await q.all('SELECT * FROM device_profiles WHERE device_id=?', [dev])) profiles[p.role] = p;
     return send(res, 200, { concerns, profiles });
   }
+
+  if (m === 'POST' && url === '/api/staff/login') {   // check the maintenance passcode (5 wrong tries, then a 15 minute wait)
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
+    const f = fails.get(ip) || { n: 0, t: Date.now() };
+    if (Date.now() - f.t > 15 * 60 * 1000) { f.n = 0; f.t = Date.now(); }
+    if (f.n >= 5) return send(res, 429, { error: 'Too many wrong attempts. Please wait 15 minutes and try again.' });
+    const lb = await readBody(req);
+    if (typeof lb.passcode === 'string' && crypto.timingSafeEqual(sha(lb.passcode), sha(PASS))) { fails.delete(ip); return send(res, 200, makeToken()); }
+    f.n++; fails.set(ip, f);
+    return send(res, 401, { error: 'Incorrect passcode.' + (f.n >= 5 ? ' Too many wrong attempts, please wait 15 minutes.' : '') });
+  }
   const b = await readBody(req);
 
   if (m === 'POST' && url === '/api/concerns') {
@@ -103,6 +134,7 @@ async function api(req, res, url) {
 
   let mt = url.match(/^\/api\/concerns\/(FL-\d+)$/);
   if (mt && m === 'PATCH') {
+    if (!validToken(req)) return send(res, 401, { error: 'Maintenance passcode required' });
     const ok = { status: v => [0, 1, 2].includes(v), urgent: v => v === 0 || v === 1, progress_at: v => v === null || str(v, 60), resolved_at: v => v === null || str(v, 60) };
     const sets = [], vals = [];
     for (const k in ok) if (k in b) { if (!ok[k](b[k])) return send(res, 400, { error: 'invalid ' + k }); sets.push(k + '=?'); vals.push(b[k]); }
@@ -118,6 +150,7 @@ async function api(req, res, url) {
     return send(res, 200, { ok: true, id: old.id });
   }
   if (mt && m === 'DELETE') {
+    if (!validToken(req)) return send(res, 401, { error: 'Maintenance passcode required' });
     await q.run('DELETE FROM notifications WHERE concern_id=?', [mt[1]]);
     const r = await q.run('DELETE FROM concerns WHERE id=?', [mt[1]]);
     return r.changes ? send(res, 200, { ok: true }) : send(res, 404, { error: 'not found' });
@@ -136,6 +169,7 @@ async function api(req, res, url) {
 
   mt = url.match(/^\/api\/profiles\/(student|staff)$/);
   if (mt && m === 'PUT') {
+    if (mt[1] === 'staff' && !validToken(req)) return send(res, 401, { error: 'Maintenance passcode required' });
     for (const k of ['name', 'student_id', 'email', 'phone', 'course', 'campus']) if (!str(b[k] ?? '', 200)) return send(res, 400, { error: 'invalid ' + k });
     await q.run(`INSERT INTO device_profiles(device_id,role,name,student_id,email,phone,course,campus,notify_site,notify_email) VALUES(?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(device_id,role) DO UPDATE SET name=excluded.name,student_id=excluded.student_id,email=excluded.email,phone=excluded.phone,course=excluded.course,campus=excluded.campus,notify_site=excluded.notify_site,notify_email=excluded.notify_email`,
