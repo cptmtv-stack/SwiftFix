@@ -93,3 +93,6 @@ footer{max-width:1020px;margin:0 auto;padding:16px 24px calc(28px + env(safe-are
 
 .pcw{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:16px}.pcb{width:min(380px,100%)}.pcb h3{margin-bottom:6px}.pcb p{margin:0 0 10px}
 .pcb input{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--card);color:var(--ink);font:inherit;margin-bottom:6px}.pcb .row{gap:8px}
+
+.who{cursor:default}.rolebtn{font-weight:600;font-size:13px}.right{flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:480px){.who .wn{display:none}.rolebtn{font-size:12px;padding:5px 8px}}
