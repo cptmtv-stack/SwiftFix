@@ -97,10 +97,15 @@ async function api(req, res, url) {
   const dev = /^[A-Za-z0-9-]{8,64}$/.test(hd) ? hd : 'anonymous';   // each browser/device has its own profile and "My reports"
 
   if (m === 'GET' && url === '/api/data') {
-    const concerns = await q.all('SELECT num,id,title,location,reporter,reporter_id,details,status,urgent,photo,reported_on,submitted_at,progress_at,resolved_at, CASE WHEN owner=? THEN 1 ELSE 0 END AS mine FROM concerns ORDER BY num DESC', [dev]);
+    const staff = validToken(req);   // only the maintenance office (valid passcode login) may see every report
+    const cols = 'num,id,title,location,reporter,reporter_id,details,status,urgent,photo,reported_on,submitted_at,progress_at,resolved_at, CASE WHEN owner=? THEN 1 ELSE 0 END AS mine';
+    const concerns = staff ? await q.all(`SELECT ${cols} FROM concerns ORDER BY num DESC`, [dev])
+                           : await q.all(`SELECT ${cols} FROM concerns WHERE owner=? ORDER BY num DESC`, [dev, dev]);
+    const stats = [0, 0, 0];   // campus-wide totals only (no report details)
+    for (const r of await q.all('SELECT status, COUNT(*) AS n FROM concerns GROUP BY status')) stats[r.status] = Number(r.n);
     const profiles = {};
     for (const p of await q.all('SELECT * FROM device_profiles WHERE device_id=?', [dev])) profiles[p.role] = p;
-    return send(res, 200, { concerns, profiles });
+    return send(res, 200, { concerns, profiles, stats });
   }
 
   if (m === 'POST' && url === '/api/staff/login') {   // check the maintenance passcode (5 wrong tries, then a 15 minute wait)
@@ -150,7 +155,10 @@ async function api(req, res, url) {
     return send(res, 200, { ok: true, id: old.id });
   }
   if (mt && m === 'DELETE') {
-    if (!validToken(req)) return send(res, 401, { error: 'Maintenance passcode required' });
+    const row = await one('SELECT owner FROM concerns WHERE id=?', [mt[1]]);
+    if (!row) return send(res, 404, { error: 'not found' });
+    const isOwner = !!row.owner && row.owner === dev;   // a reporter may delete only their own report; the maintenance office (passcode login) may delete any
+    if (!isOwner && !validToken(req)) return send(res, req.headers['authorization'] ? 401 : 403, { error: 'You can only delete your own reports' });
     await q.run('DELETE FROM notifications WHERE concern_id=?', [mt[1]]);
     const r = await q.run('DELETE FROM concerns WHERE id=?', [mt[1]]);
     return r.changes ? send(res, 200, { ok: true }) : send(res, 404, { error: 'not found' });
@@ -159,6 +167,8 @@ async function api(req, res, url) {
   mt = url.match(/^\/api\/notifications\/([^/]+?)(\/read)?$/);
   if (mt) {
     const rid = decodeURIComponent(mt[1]);
+    const own = await one("SELECT student_id FROM device_profiles WHERE device_id=? AND role='student'", [dev]);
+    if (!own || own.student_id !== rid) return send(res, 200, m === 'GET' ? [] : { ok: true });   // a device only reads its own notifications
     if (m === 'GET' && !mt[2]) return send(res, 200, await q.all('SELECT * FROM notifications WHERE reporter_id=? ORDER BY id DESC LIMIT 50', [rid]));
     if (m === 'POST' && mt[2]) {
       if (Number.isInteger(b.id)) await q.run('UPDATE notifications SET is_read=1 WHERE reporter_id=? AND id=?', [rid, b.id]);
