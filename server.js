@@ -99,7 +99,7 @@ async function api(req, res, url) {
   if (m === 'GET' && url === '/api/data') {
     const staff = validToken(req);   // only the maintenance office (valid passcode login) may see every report
     const cols = 'num,id,title,location,reporter,reporter_id,details,status,urgent,photo,reported_on,submitted_at,progress_at,resolved_at, CASE WHEN owner=? THEN 1 ELSE 0 END AS mine';
-    const concerns = staff ? await q.all(`SELECT ${cols} FROM concerns ORDER BY num DESC`, [dev])
+    const concerns = staff ? await q.all(`SELECT ${cols}, p.email AS c_email, p.phone AS c_phone, p.course AS c_course, p.campus AS c_campus FROM concerns c LEFT JOIN device_profiles p ON p.device_id = c.owner AND p.role = 'student' ORDER BY num DESC`, [dev])
                            : await q.all(`SELECT ${cols} FROM concerns WHERE owner=? ORDER BY num DESC`, [dev, dev]);
     const stats = [0, 0, 0];   // campus-wide totals only (no report details)
     for (const r of await q.all('SELECT status, COUNT(*) AS n FROM concerns GROUP BY status')) stats[r.status] = Number(r.n);
